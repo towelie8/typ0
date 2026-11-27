@@ -9,6 +9,7 @@ import { LESSONS } from './data/lessons'
 import { useKeyState } from './hooks/useKeyState'
 import { usePhysicalKeyboard } from './hooks/usePhysicalKeyboard'
 import { useProgress } from './hooks/useProgress'
+import { suggestedLesson } from './lib/lessonNav'
 import { LocalStorageStore } from './lib/progress/LocalStorageStore'
 import type { ProgressStore } from './lib/progress/ProgressStore'
 import { accuracy, charsPerMinute } from './lib/stats'
@@ -28,6 +29,8 @@ interface Session {
 export default function App({ store = defaultStore }: { store?: ProgressStore }) {
   const { progress, record } = useProgress(store)
   const [session, setSession] = useState<Session | null>(null)
+  // Zuletzt geöffnete Lektion: bekommt nach dem Verlassen wieder den Fokus im Lernpfad.
+  const [lastIndex, setLastIndex] = useState<number | null>(null)
 
   const onKey = useCallback((code: string, shift: boolean) => {
     setSession((s) => s && { ...s, trainer: trainerReducer(s.trainer, { type: 'key', code, shift, time: performance.now() }) })
@@ -38,8 +41,20 @@ export default function App({ store = defaultStore }: { store?: ProgressStore })
   const start = (index: number) => {
     // Sonst bliebe der geklickte Button fokussiert und Enter würde die Lektion neu starten.
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+    setLastIndex(index)
     setSession((s) => ({ index, run: (s?.run ?? 0) + 1, trainer: createTrainer(generateExercise(LESSONS, index)) }))
   }
+
+  // Esc verlässt die Lektion (auch das Ergebnis). Escape ist keine Layout-Taste, useKeyState lässt sie durch.
+  const inSession = session !== null
+  useEffect(() => {
+    if (!inSession) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSession(null)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [inSession])
 
   // Ergebnis genau einmal je Durchlauf speichern.
   const recorded = useRef(0)
@@ -74,11 +89,21 @@ export default function App({ store = defaultStore }: { store?: ProgressStore })
           <div data-testid="path-intro">
             <h2 id="path-title" className="text-xl font-semibold">Lernpfad</h2>
             <p className="text-slate-600">
-              Klicke auf eine Lektion und tippe den angezeigten Text ab. Ab 95 % Genauigkeit wird die nächste
+              Wähle eine Lektion und tippe den angezeigten Text ab. Ab 95 % Genauigkeit wird die nächste
               Lektion freigeschaltet. Beginne mit Lektion 1.
             </p>
+            <p className="text-sm text-slate-500" data-testid="path-keys">
+              Ohne Maus: <kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd> wählen, <kbd>Enter</kbd> startet,{' '}
+              <kbd>Esc</kbd> verlässt die Lektion.
+            </p>
           </div>
-          <LessonPath lessons={LESSONS} progress={progress} current={session?.index ?? null} onSelect={start} />
+          <LessonPath
+            lessons={LESSONS}
+            progress={progress}
+            current={session?.index ?? null}
+            focusIndex={session ? null : (lastIndex ?? suggestedLesson(LESSONS, progress))}
+            onSelect={start}
+          />
         </section>
       )}
       {session ? (
