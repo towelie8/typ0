@@ -4,7 +4,7 @@
 set -euo pipefail
 
 HOST="${DEPLOY_HOST:-towelies-server}"
-TARGET="${DEPLOY_TARGET:-/var/www/typ0.dev}"
+TARGET="${DEPLOY_TARGET:-/var/www/typ0}"
 
 cd "$(dirname "$0")/.."
 npm ci
