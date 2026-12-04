@@ -26,6 +26,17 @@ server {
         add_header Cache-Control "no-cache";
     }
 
+    # Konten, Fortschritt und Rangliste: Node-Prozess im Container `typ0-api` (deploy/docker-compose.yml).
+    # Die API vergleicht X-Forwarded-Host mit dem Origin und setzt das Cookie nur bei https als Secure.
+    location /api/ {
+        proxy_pass http://127.0.0.1:8090;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Real-IP $remote_addr;
+        client_max_body_size 256k;
+    }
+
     location / {
         try_files $uri $uri/ /index.html;
     }

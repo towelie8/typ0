@@ -1,0 +1,26 @@
+# typ0-API (Konten, Fortschritt, Rangliste) auf towelies-server.
+# Liegt dort unter /home/admin/projects/typ0-api/, daneben app/server.js (aus `npm run build:server`)
+# und data/ mit der SQLite-Datei. `deploy/deploy.sh` kopiert beides und startet den Container neu.
+services:
+  api:
+    image: node:24-slim
+    container_name: typ0-api
+    restart: unless-stopped
+    # Benutzer `admin` des Servers, dem data/ gehört.
+    user: "1000:1000"
+    working_dir: /app
+    command: ["node", "--disable-warning=ExperimentalWarning", "server.js"]
+    environment:
+      HOST: 0.0.0.0
+      PORT: "8090"
+      TYP0_DB: /data/typ0.sqlite
+    # Nur lokal erreichbar; nach außen reicht nginx /api/ durch.
+    ports:
+      - "127.0.0.1:8090:8090"
+    volumes:
+      - ./app:/app:ro
+      - ./data:/data
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
