@@ -42,6 +42,20 @@ test.describe('Lernpfad', () => {
     await expect(lessonButton(page, 'zahlen')).toBeDisabled()
   })
 
+  test('speichert auch das Ergebnis einer Lektion, die nach dem Verlassen einer anderen gespielt wird', async ({ page }) => {
+    await startLesson(page, 'grundstellung')
+    await typeExercise(page)
+    await expect(page.getByTestId('result')).toHaveAttribute('data-passed', 'true')
+    await page.keyboard.press('Escape')
+
+    await startLesson(page, 'grundreihe')
+    await typeExercise(page)
+    await expect(page.getByTestId('result')).toHaveAttribute('data-passed', 'true')
+    await page.keyboard.press('Escape')
+    await expect(lessonButton(page, 'grundreihe')).toHaveAttribute('data-passed', 'true')
+    await expect(lessonButton(page, 'oben-1')).toBeEnabled()
+  })
+
   test('führt durch Lektion 1, schaltet Lektion 2 frei und behält das nach einem Reload', async ({ page }) => {
     await startLesson(page, 'grundstellung')
     await typeExercise(page)

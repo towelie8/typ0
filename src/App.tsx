@@ -38,11 +38,14 @@ export default function App({ store = defaultStore }: { store?: ProgressStore })
   const { pressed, active, shiftAdvice, presses, press, release } = useKeyState(onKey)
   const hasKeyboard = usePhysicalKeyboard()
 
+  // Zählt über die ganze Sitzung weiter, auch nach dem Verlassen einer Lektion: Sonst trüge der nächste
+  // Durchlauf wieder die Nummer 1 und sein Ergebnis gälte als schon gespeichert.
+  const runCounter = useRef(0)
   const start = (index: number) => {
     // Sonst bliebe der geklickte Button fokussiert und Enter würde die Lektion neu starten.
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
     setLastIndex(index)
-    setSession((s) => ({ index, run: (s?.run ?? 0) + 1, trainer: createTrainer(generateExercise(LESSONS, index)) }))
+    setSession({ index, run: ++runCounter.current, trainer: createTrainer(generateExercise(LESSONS, index)) })
   }
 
   // Esc verlässt die Lektion (auch das Ergebnis). Escape ist keine Layout-Taste, useKeyState lässt sie durch.
