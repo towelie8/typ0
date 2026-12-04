@@ -5,8 +5,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Projektstand
 
 typ0 ist eine Web-App zum Erlernen des 10-Finger-Schreibens auf deutscher QWERTZ-Tastatur
-(Zielgruppe: absolute Anfänger). Stand: M1–M5 fertig (Tastatur mit Fingerzonen, Kreis-Animation, Lernpfad mit Trainer, README). Offen: Deployment
-(#6) und Konten/Backend (#7). Start, neue Lektionen und Deployment beschreibt `README.md`.
+(Zielgruppe: absolute Anfänger). Stand: M1–M5 fertig (Tastatur mit Fingerzonen, Kreis-Animation, Lernpfad mit Trainer, README). Live unter
+https://typ0.codebaserehab.de (nginx auf `towelies-server`, Zertifikat per certbot, Aktualisierung mit
+`deploy/deploy.sh`). Offen: Konten/Backend (#7), Anmeldung und Rangliste (#9). Start, neue Lektionen und
+Deployment beschreibt `README.md`.
 
 ## Befehle
 
