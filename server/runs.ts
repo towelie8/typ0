@@ -1,23 +1,10 @@
 import { MAX_CPM, type KeyStroke } from '../src/lib/apiTypes'
-import type { Lesson } from '../src/data/lessons'
 import { accuracy, charsPerMinute } from '../src/lib/stats'
-import { allowedChars } from '../src/lib/textgen'
 import { createTrainer, trainerReducer } from '../src/lib/trainer'
 
-/** Der Textgenerator liefert mindestens 24 Silbenzeichen plus Leerzeichen; kürzer ist kein echter Übungstext. */
-const TEXT_MIN = 30
-const TEXT_MAX = 600
 export const KEYS_MAX = 5000
-/** Die Anmeldung des Durchlaufs kann nach dem ersten Anschlag ankommen (Netzlaufzeit). */
-const CLOCK_TOLERANCE_MS = 2000
-
-/** Passt der Text zur Lektion? Nur gelernte Zeichen, einzelne Leerzeichen, übliche Länge. */
-export function isExerciseText(lessons: Lesson[], index: number, text: string): boolean {
-  if (text.length < TEXT_MIN || text.length > TEXT_MAX) return false
-  if (text !== text.trim() || text.includes('  ')) return false
-  const allowed = allowedChars(lessons, index)
-  return [...text].every((ch) => ch === ' ' || allowed.has(ch))
-}
+/** Spielraum für Uhren, die leicht unterschiedlich schnell laufen. */
+const CLOCK_TOLERANCE_MS = 500
 
 export function isKeyStrokes(value: unknown): value is KeyStroke[] {
   return (
@@ -43,7 +30,7 @@ export type Verdict =
 /**
  * Spielt die Anschläge mit demselben Reducer nach, den der Browser benutzt, und rechnet das Ergebnis
  * selbst aus. Der Browser meldet also keine Zahlen, nur Tasten und Zeiten. Die behauptete Dauer kann
- * nicht kürzer sein als die Zeit, die seit der Anmeldung des Durchlaufs auf dem Server vergangen ist:
+ * nicht länger sein als die Zeit, die seit der Ausgabe des Übungstextes auf dem Server vergangen ist:
  * Wer ein Tempo vortäuschen will, muss mindestens so lange warten, wie ein echter Durchlauf dauert.
  */
 export function verifyRun(text: string, keys: KeyStroke[], serverElapsedMs: number): Verdict {

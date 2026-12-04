@@ -65,10 +65,11 @@ wieder: Hängt dort noch ein alter Prozess, testet man gegen einen alten Build.
   (`db.ts`), Passwörter mit scrypt, Sitzungs-Cookie `typ0_session`. Der Server importiert die Logik aus
   `src/lib/` (Trainer, Statistik, Textregeln) und wird mit `vite build --ssr` zu einer Datei gebündelt.
   Formate stehen in `src/lib/apiTypes.ts`, die Browser-Seite in `src/lib/api.ts`.
-- Rangliste: Der Browser meldet nur Anschläge mit Zeiten (`Session.keys` in `App.tsx`). Der Server meldet
-  jeden Durchlauf beim Start an (`POST /api/runs`), spielt die Anschläge mit `trainerReducer` nach
-  (`server/runs.ts`) und lehnt ab, was schneller ist als die auf dem Server vergangene Zeit oder als
-  `MAX_CPM`. Nur bestandene Durchläufe kommen in `records` (eine Bestleistung je Person und Lektion).
+- Rangliste: Mit Konto erzeugt der Server den Übungstext beim Start der Lektion (`POST /api/runs`, der
+  Start in `App.tsx` wartet darauf; ohne Antwort eigener Text und keine Wertung). Der Browser meldet nur
+  Anschläge mit Zeiten (`Session.keys`). Der Server spielt sie mit `trainerReducer` nach
+  (`server/runs.ts`) und lehnt ab, was länger gedauert haben will, als auf dem Server Zeit vergangen
+  ist, oder schneller ist als `MAX_CPM`. Nur bestandene Durchläufe kommen in `records` (eine Bestleistung je Person und Lektion).
 - Ohne erreichbare API (`useAccount` → `unavailable`) blendet die App Navigation, Konto und Rangliste aus.
   Ansichten wechselt `view` in `App.tsx` (`learn`/`ranking`/`account`), kein Router.
 - `useKeyState` fängt Tasten in Eingabefeldern (`input`, `select`, `textarea`) nicht ab.

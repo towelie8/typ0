@@ -94,9 +94,10 @@ noch nicht.
   bei Gleichstand die Genauigkeit, danach das frühere Datum).
 - **Schutz vor erfundenen Ergebnissen:** Der Browser meldet keine Zahlen, sondern die Anschläge mit
   ihren Zeiten. Der Server spielt sie mit demselben Reducer nach (`src/lib/trainer.ts`) und rechnet
-  selbst. Jeder Durchlauf wird beim Start angemeldet; die behauptete Dauer darf nicht kürzer sein als
-  die seitdem auf dem Server vergangene Zeit, und mehr als 1200 Anschläge pro Minute zählen nicht.
-  Ein Programm, das in menschlichem Tempo tippt, erkennt das nicht.
+  selbst. Den Übungstext gibt mit Konto der Server vor, wenn die Lektion startet; die behauptete Dauer
+  darf nicht länger sein als die seitdem auf dem Server vergangene Zeit, und mehr als 1200 Anschläge
+  pro Minute zählen nicht. Ein Programm, das die Tasten in Echtzeit sendet, wird nicht erkannt; es kann
+  Ergebnisse bis zu dieser Grenze erzeugen.
 - **Gespeichert wird** in einer SQLite-Datei: Name, Passwort-Hash (scrypt), Sitzungen (nur als Hash),
   Fortschritt und Bestleistung je Lektion. Ein Cookie (`typ0_session`, HttpOnly, SameSite=Strict)
   hält 30 Tage angemeldet.

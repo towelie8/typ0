@@ -39,8 +39,8 @@ interface Session {
   trainer: TrainerState
   /** Alle Anschläge der Übung; daraus rechnet der Server das Ergebnis für die Rangliste nach. */
   keys: KeyStroke[]
-  /** Kennung des beim Server angemeldeten Durchlaufs; `null` ohne Konto oder wenn die Anmeldung scheitert. */
-  runId: Promise<string | null> | null
+  /** Kennung des beim Server angemeldeten Durchlaufs; `null` ohne Konto oder wenn der Server nicht antwortet. */
+  runId: string | null
 }
 
 /** Antwort des Servers auf den Durchlauf `run`. */
@@ -93,23 +93,31 @@ export default function App() {
   // Zählt über die ganze Sitzung weiter, auch nach dem Verlassen einer Lektion: Sonst trüge der nächste
   // Durchlauf wieder die Nummer 1 und sein Ergebnis gälte als schon gespeichert.
   const runCounter = useRef(0)
+  // Macht einen noch ausstehenden Start ungültig, wenn inzwischen etwas anderes gewählt wurde.
+  const startToken = useRef(0)
   const start = (index: number) => {
     // Sonst bliebe der geklickte Button fokussiert und Enter würde die Lektion neu starten.
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
-    const text = generateExercise(LESSONS, index)
-    // Mit Konto kennt der Server den Durchlauf von Beginn an; nur so kann er die Dauer gegenprüfen.
-    const runId =
-      account.status === 'user'
-        ? api.startRun(LESSONS[index].id, text).then(
-            (r) => r.id,
-            () => null,
-          )
-        : null
-    setLastIndex(index)
-    setSession({ index, run: ++runCounter.current, trainer: createTrainer(text), keys: [], runId })
+    const token = ++startToken.current
+    const begin = (text: string, runId: string | null) => {
+      if (token !== startToken.current) return
+      setLastIndex(index)
+      setSession({ index, run: ++runCounter.current, trainer: createTrainer(text), keys: [], runId })
+    }
+    if (account.status !== 'user') {
+      begin(generateExercise(LESSONS, index), null)
+      return
+    }
+    // Mit Konto gibt der Server den Text vor und kennt den Durchlauf von Beginn an; nur so kann er das
+    // Ergebnis prüfen. Antwortet er nicht, läuft die Übung mit eigenem Text und ohne Rangliste.
+    api.startRun(LESSONS[index].id).then(
+      (run) => begin(run.text, run.id),
+      () => begin(generateExercise(LESSONS, index), null),
+    )
   }
 
   const show = (next: View) => {
+    startToken.current++
     setSession(null)
     setView(next)
   }
@@ -143,27 +151,24 @@ export default function App() {
       },
       lesson.minAccuracy,
     )
-    if (!runId) return
-    setRanked({ run, state: 'pending' })
-    runId
-      .then((id) => {
-        if (id === null) throw new Error()
-        return api.finishRun(id, keys)
+    if (account.status !== 'user') return
+    const failed = (error?: unknown) =>
+      setRanked({
+        run,
+        state: 'failed',
+        // Nur Texte des Servers zeigen (z. B. „zu schnell“), sonst eine allgemeine Meldung.
+        message:
+          error instanceof ApiError
+            ? error.message
+            : 'Das Ergebnis konnte nicht an die Rangliste übermittelt werden. Dein Fortschritt ist trotzdem gespeichert.',
       })
-      .then(
-        (result) => setRanked({ run, state: 'done', result }),
-        (error) =>
-          setRanked({
-            run,
-            state: 'failed',
-            // Nur Texte des Servers zeigen (z. B. „zu schnell“), sonst eine allgemeine Meldung.
-            message:
-              error instanceof ApiError
-                ? error.message
-                : 'Das Ergebnis konnte nicht an die Rangliste übermittelt werden. Dein Fortschritt ist trotzdem gespeichert.',
-          }),
-      )
-  }, [session, record])
+    if (runId === null) {
+      failed()
+      return
+    }
+    setRanked({ run, state: 'pending' })
+    api.finishRun(runId, keys).then((result) => setRanked({ run, state: 'done', result }), failed)
+  }, [session, record, account.status])
 
   const running = session && session.trainer.finishedAt === null
   const guide = running ? strokesForChar(session.trainer.text[session.trainer.pos]).map((s) => s.code) : undefined

@@ -22,18 +22,22 @@ aufgehoben, aber eng gefasst: Die Seite bleibt statisch, dazu kommt eine kleine 
 
 Trainer und Statistik sind reine Funktionen. Der Server importiert sie und spielt jeden Durchlauf nach:
 
-1. Beim Start einer Lektion meldet der Browser Lektion und Übungstext an (`POST /api/runs`). Der Server
-   prüft, dass der Text nur gelernte Zeichen enthält, und merkt sich den Zeitpunkt.
+1. Beim Start einer Lektion fordert der Browser einen Durchlauf an (`POST /api/runs`). Der Server
+   erzeugt den Übungstext mit demselben Generator wie der Browser und merkt sich den Zeitpunkt.
 2. Am Ende schickt der Browser alle Anschläge mit Zeiten. Der Server berechnet daraus Fehler, Dauer,
    Genauigkeit und Tempo selbst.
-3. Die Dauer darf nicht kürzer sein als die seit Schritt 1 auf dem Server vergangene Zeit (2 s Toleranz
-   für die Netzlaufzeit). Mehr als 1200 Anschläge pro Minute zählen nicht.
+3. Die Dauer darf nicht länger sein als die seit Schritt 1 auf dem Server vergangene Zeit.
+   Mehr als 1200 Anschläge pro Minute zählen nicht.
 
 Damit lässt sich kein Ergebnis mehr per Anfrage erfinden: Wer 600 Anschläge pro Minute behauptet, muss
-die Übung in der dafür nötigen Zeit tatsächlich „abwarten“. Nicht erkannt wird ein Programm, das in
-menschlichem Tempo tippt, und ein selbst gewählter, besonders leichter Text aus erlaubten Zeichen.
-Beides wäre nur mit vom Server vorgegebenen Texten und Verhaltensanalyse einzudämmen; das ist für eine
+die Übung in der dafür nötigen Zeit tatsächlich „abwarten“, und zwar mit dem Text des Servers. Nicht
+erkannt wird ein Programm, das die Tasten in Echtzeit sendet; es kann Ergebnisse bis zur Grenze von
+1200 Anschlägen pro Minute erzeugen. Das wäre nur mit Verhaltensanalyse einzudämmen und ist für eine
 Lern-App ohne Preise nicht angemessen.
+
+Anmeldeversuche sind je Absender und Name begrenzt (nicht je Name allein, sonst könnte jeder ein fremdes
+Konto aussperren). Bei unbekanntem Namen rechnet der Server trotzdem einen Passwort-Hash, damit die
+Antwortzeit nichts verrät.
 
 ## Fortschritt (#7)
 

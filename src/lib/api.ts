@@ -1,4 +1,4 @@
-import type { Account, ApiErrorBody, KeyStroke, Leaderboard, RunResult } from './apiTypes'
+import type { Account, ApiErrorBody, KeyStroke, Leaderboard, RunResult, RunStart } from './apiTypes'
 import type { Progress } from './progress/progress'
 
 /** Antwort des Servers mit Fehlerstatus; `message` ist der deutsche Text für die Anzeige. */
@@ -21,8 +21,10 @@ export class ApiUnavailable extends Error {
 }
 
 const TIMEOUT_MS = 8000
+/** Der Start einer Lektion wartet auf den Text des Servers; antwortet er nicht zügig, geht es ohne ihn weiter. */
+const RUN_START_TIMEOUT_MS = 2500
 
-async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+async function call<T>(method: string, path: string, body?: unknown, timeoutMs = TIMEOUT_MS): Promise<T> {
   let response: Response
   try {
     response = await fetch(`/api${path}`, {
@@ -30,7 +32,7 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
       headers: body === undefined ? undefined : { 'content-type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
       credentials: 'same-origin',
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs),
     })
   } catch {
     throw new ApiUnavailable()
@@ -64,7 +66,8 @@ export const api = {
   deleteAccount: (password: string) => call<void>('POST', '/account/delete', { password }),
   /** Schickt den Stand des Browsers und erhält den mit dem Konto zusammengeführten Stand. */
   syncProgress: (progress: Progress) => call<Progress>('PUT', '/progress', progress),
-  startRun: (lessonId: string, text: string) => call<{ id: string }>('POST', '/runs', { lessonId, text }),
+  /** Meldet einen Durchlauf an; der Server gibt den Übungstext vor. */
+  startRun: (lessonId: string) => call<RunStart>('POST', '/runs', { lessonId }, RUN_START_TIMEOUT_MS),
   finishRun: (id: string, keys: KeyStroke[]) => call<RunResult>('POST', `/runs/${id}/result`, { keys }),
   leaderboard: (lessonId: string) => call<Leaderboard>('GET', `/leaderboard?lesson=${encodeURIComponent(lessonId)}`),
 }

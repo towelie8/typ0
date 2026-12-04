@@ -26,6 +26,12 @@ export interface Leaderboard {
   me: RankEntry | null
 }
 
+/** Ein beim Server angemeldeter Durchlauf mit dem Übungstext, den der Server dafür vorgibt. */
+export interface RunStart {
+  id: string
+  text: string
+}
+
 export interface RunResult {
   accuracy: number
   cpm: number

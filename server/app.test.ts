@@ -2,14 +2,16 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { LESSONS } from '../src/data/lessons'
 import { MAX_CPM, type KeyStroke, type Leaderboard, type RunResult } from '../src/lib/apiTypes'
-import { generateExercise, seededRandom } from '../src/lib/textgen'
+import { allowedChars, generateExercise } from '../src/lib/textgen'
 import { expectedStroke } from '../src/lib/trainer'
 import { createApp, type App } from './app'
 import { openDb } from './db'
 
 const ORIGIN = 'http://typ0.test'
 const LESSON = LESSONS[0]
-const TEXT = generateExercise(LESSONS, 0, seededRandom(1))
+/** Fester „Zufall“: Der Server gibt in den Tests für eine Lektion immer denselben Text aus. */
+const RANDOM = () => 0.5
+const TEXT = generateExercise(LESSONS, 0, RANDOM)
 
 /** Fehlerfreie Anschläge für `text`, gleichmäßig über `durationMs` verteilt. */
 function strokes(text: string, durationMs: number, wrongAt: number[] = []): KeyStroke[] {
@@ -52,7 +54,7 @@ let app: App
 
 beforeEach(() => {
   time = 1_000_000
-  app = createApp({ db: openDb(':memory:'), now: () => time })
+  app = createApp({ db: openDb(':memory:'), now: () => time, random: RANDOM })
 })
 
 async function registered(name: string, ip?: string) {
@@ -63,8 +65,9 @@ async function registered(name: string, ip?: string) {
 
 /** Meldet einen Durchlauf an, lässt `durationMs` vergehen und reicht die Anschläge ein. */
 async function play(call: ReturnType<typeof client>, durationMs: number, wrongAt: number[] = []) {
-  const run = await call('POST', '/api/runs', { lessonId: LESSON.id, text: TEXT })
+  const run = await call('POST', '/api/runs', { lessonId: LESSON.id })
   expect(run.status).toBe(201)
+  expect(run.body.text).toBe(TEXT)
   time += durationMs
   return call('POST', `/api/runs/${run.body.id}/result`, { keys: strokes(TEXT, durationMs, wrongAt) })
 }
@@ -128,6 +131,9 @@ describe('Konto', () => {
     }
     const blocked = await call('POST', '/api/login', { name: 'Mia', password: 'geheim-123' })
     expect(blocked.status).toBe(429)
+    // Wer von woanders kommt, ist davon nicht betroffen: Fremde können ein Konto nicht aussperren.
+    const elsewhere = client(app, '198.51.100.7')
+    expect((await elsewhere('POST', '/api/login', { name: 'Mia', password: 'geheim-123' })).status).toBe(200)
     time += 11 * 60 * 1000
     expect((await call('POST', '/api/login', { name: 'Mia', password: 'geheim-123' })).status).toBe(200)
   })
@@ -238,7 +244,7 @@ describe('Durchläufe und Rangliste', () => {
 
   it('glaubt keine Dauer, die kürzer ist als die auf dem Server vergangene Zeit', async () => {
     const mia = await registered('Mia')
-    const run = await mia('POST', '/api/runs', { lessonId: LESSON.id, text: TEXT })
+    const run = await mia('POST', '/api/runs', { lessonId: LESSON.id })
     time += 5_000
     // Behauptet 60 s Tippzeit, obwohl seit der Anmeldung des Durchlaufs erst 5 s vergangen sind …
     const tooLong = await mia('POST', `/api/runs/${run.body.id}/result`, { keys: strokes(TEXT, 60_000) })
@@ -252,7 +258,7 @@ describe('Durchläufe und Rangliste', () => {
     expect(instant.status).toBe(422)
     expect(instant.body.error).toBe('too-fast')
 
-    const run = await mia('POST', '/api/runs', { lessonId: LESSON.id, text: TEXT })
+    const run = await mia('POST', '/api/runs', { lessonId: LESSON.id })
     time += 30_000
     const half = strokes(TEXT, 30_000).slice(0, 10)
     expect((await mia('POST', `/api/runs/${run.body.id}/result`, { keys: half })).body.error).toBe('unfinished')
@@ -260,19 +266,27 @@ describe('Durchläufe und Rangliste', () => {
     expect((await mia('POST', `/api/runs/${run.body.id}/result`, { keys: strokes(TEXT, 30_000) })).status).toBe(404)
   })
 
-  it('nimmt keinen fremden Durchlauf und keinen erfundenen Übungstext an', async () => {
+  it('nimmt keinen fremden Durchlauf an', async () => {
     const mia = await registered('Mia', '203.0.113.1')
     const jonas = await registered('Jonas', '203.0.113.2')
-    const run = await mia('POST', '/api/runs', { lessonId: LESSON.id, text: TEXT })
+    const run = await mia('POST', '/api/runs', { lessonId: LESSON.id })
     time += 30_000
     expect((await jonas('POST', `/api/runs/${run.body.id}/result`, { keys: strokes(TEXT, 30_000) })).status).toBe(404)
+    expect((await mia('POST', '/api/runs', { lessonId: 'erfunden' })).status).toBe(400)
+    expect((await client(app)('POST', '/api/runs', { lessonId: LESSON.id })).status).toBe(401)
+  })
 
-    // „e“ kommt erst in einer späteren Lektion dazu.
-    const foreignChars = 'asdf jklö asdf jklö asdf jklö eee'
-    expect((await mia('POST', '/api/runs', { lessonId: LESSON.id, text: foreignChars })).status).toBe(400)
-    expect((await mia('POST', '/api/runs', { lessonId: LESSON.id, text: 'asdf' })).status).toBe(400)
-    expect((await mia('POST', '/api/runs', { lessonId: 'erfunden', text: TEXT })).status).toBe(400)
-    expect((await client(app)('POST', '/api/runs', { lessonId: LESSON.id, text: TEXT })).status).toBe(401)
+  it('gibt den Übungstext selbst vor und lässt sich keinen unterschieben', async () => {
+    const mia = await registered('Mia')
+    const easy = 'a'.repeat(60)
+    const run = await mia('POST', '/api/runs', { lessonId: LESSON.id, text: easy })
+    expect(run.body.text).not.toBe(easy)
+    const allowed = allowedChars(LESSONS, 0)
+    expect([...run.body.text].every((ch) => allowed.has(ch))).toBe(true)
+    // Anschläge für den leichten Text passen nicht zum Text des Servers: Der Durchlauf wird nicht fertig.
+    time += 30_000
+    const response = await mia('POST', `/api/runs/${run.body.id}/result`, { keys: strokes(easy, 30_000) })
+    expect(response.body.error).toBe('unfinished')
   })
 
   it('kennt nur vorhandene Lektionen', async () => {

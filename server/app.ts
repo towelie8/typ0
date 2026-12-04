@@ -8,9 +8,11 @@ import {
   type Leaderboard,
   type RankEntry,
   type RunResult,
+  type RunStart,
 } from '../src/lib/apiTypes'
 import { isLessonProgress, mergeProgress, type Progress } from '../src/lib/progress/progress'
 import { isPassed } from '../src/lib/stats'
+import { generateExercise, type Random } from '../src/lib/textgen'
 import {
   cleanName,
   hashPassword,
@@ -22,7 +24,7 @@ import {
   verifyPassword,
 } from './auth'
 import type { Db } from './db'
-import { isExerciseText, isKeyStrokes, verifyRun, type Verdict } from './runs'
+import { isKeyStrokes, verifyRun, type Verdict } from './runs'
 
 const COOKIE = 'typ0_session'
 const SESSION_MS = 30 * 24 * 60 * 60 * 1000
@@ -34,6 +36,8 @@ export interface AppOptions {
   db: Db
   lessons?: Lesson[]
   now?: () => number
+  /** Zufall für die Übungstexte; in Tests fest. */
+  random?: Random
   /** Begrenzung von Anmelde- und Registrierversuchen; in E2E-Tests aus. */
   rateLimit?: boolean
 }
@@ -99,7 +103,10 @@ function createLimiter(now: () => number) {
   }
 }
 
-export function createApp({ db, lessons = DEFAULT_LESSONS, now = Date.now, rateLimit = true }: AppOptions): App {
+export function createApp({ db, lessons = DEFAULT_LESSONS, now = Date.now, random = Math.random, rateLimit = true }: AppOptions): App {
+  // Vergleichswert für unbekannte Namen: Die Anmeldung dauert dann so lange wie mit falschem Passwort
+  // und verrät über die Antwortzeit nicht, ob es den Namen gibt.
+  let dummyHash: Promise<string> | null = null
   const limiter = createLimiter(now)
   const limit = (key: string, max: number, windowMs: number) => {
     if (rateLimit) limiter(key, max, windowMs)
@@ -282,10 +289,13 @@ export function createApp({ db, lessons = DEFAULT_LESSONS, now = Date.now, rateL
 
     if (is('POST', '/api/login')) {
       const { name, password } = credentials(await body(request))
-      limit(`login:${ip}`, 20, 10 * MINUTE)
-      limit(`login-name:${nameKey(name)}`, 10, 10 * MINUTE)
+      limit(`login:${ip}`, 30, 10 * MINUTE)
+      // Je Absender und Name, nicht je Name allein: Sonst könnte jeder ein fremdes Konto aussperren.
+      limit(`login:${ip}:${nameKey(name)}`, 10, 10 * MINUTE)
       const row = q.userByKey.get(nameKey(name))
-      if (!row || !(await verifyPassword(password, String(row.password_hash)))) {
+      const hash = row ? String(row.password_hash) : await (dummyHash ??= hashPassword(newSessionToken()))
+      const matches = await verifyPassword(password, hash)
+      if (!row || !matches) {
         throw new HttpError(401, 'bad-credentials', 'Name oder Passwort stimmt nicht.')
       }
       return startSession(request, { id: Number(row.id), name: String(row.name) }, 200)
@@ -326,9 +336,8 @@ export function createApp({ db, lessons = DEFAULT_LESSONS, now = Date.now, rateL
       const user = requireUser(request)
       const data = await body(request)
       const index = lessonIndex(data.lessonId)
-      if (index === -1 || typeof data.text !== 'string' || !isExerciseText(lessons, index, data.text)) {
-        throw new HttpError(400, 'bad-run', 'Lektion oder Übungstext sind ungültig.')
-      }
+      if (index === -1) throw new HttpError(400, 'bad-run', 'Diese Lektion gibt es nicht.')
+      // Den Text gibt der Server vor: Ein selbst gewählter, besonders leichter Text wäre sonst ein Vorteil.
       const t = now()
       const own: string[] = []
       for (const [id, run] of pendingRuns) {
@@ -338,8 +347,10 @@ export function createApp({ db, lessons = DEFAULT_LESSONS, now = Date.now, rateL
       // Map behält die Einfügereihenfolge: die ältesten offenen Durchläufe fallen zuerst weg.
       for (const id of own.slice(0, Math.max(0, own.length - RUNS_PER_USER + 1))) pendingRuns.delete(id)
       const id = randomUUID()
-      pendingRuns.set(id, { userId: user.id, lessonIndex: index, text: data.text, createdAt: t })
-      return json(201, { id })
+      const text = generateExercise(lessons, index, random)
+      pendingRuns.set(id, { userId: user.id, lessonIndex: index, text, createdAt: t })
+      const started: RunStart = { id, text }
+      return json(201, started)
     }
 
     const runMatch = method === 'POST' ? /^\/api\/runs\/([0-9a-f-]{36})\/result$/.exec(path) : null
