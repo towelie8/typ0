@@ -91,4 +91,8 @@ Highlight und Kreis-Animation bei Tastendruck/Klick, Lektion 1 spielbar und scha
 ## Git
 
 Privates Repo: als `towelie8 <57617678+towelie8@users.noreply.github.com>` committen
-(repo-lokal gesetzt), keine KI-Attribution in Commits.
+(repo-lokal gesetzt), keine KI-Attribution in Commits, PR-Titeln und PR-Beschreibungen
+(kein `Co-Authored-By`, kein „Generated with …“).
+
+Nie direkt auf `main` arbeiten: Jede Änderung bekommt einen eigenen Branch `typ0-<thema>`
+(von aktuellem `origin/main`), wird dort committet, gepusht und per Pull Request nach `main` gebracht.
