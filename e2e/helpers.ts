@@ -20,10 +20,16 @@ export function codeForChar(ch: string): string {
   return special[ch] ?? `Key${ch.toUpperCase()}`
 }
 
-/** Tippt den Rest der laufenden Übung fehlerfrei ab. */
-export async function typeExercise(page: Page) {
+/**
+ * Tippt den Rest der laufenden Übung fehlerfrei ab. Ohne `delayMs` so schnell, wie Playwright kann;
+ * für die Rangliste braucht es ein menschliches Tempo (70 ms je Anschlag sind rund 850 Anschläge pro Minute).
+ */
+export async function typeExercise(page: Page, delayMs = 0) {
   const exercise = page.getByTestId('exercise')
   const text = (await exercise.getAttribute('data-text'))!
   const start = await exercise.locator('[data-state="done"]').count()
-  for (const ch of text.slice(start)) await page.keyboard.press(codeForChar(ch))
+  for (const ch of text.slice(start)) {
+    await page.keyboard.press(codeForChar(ch))
+    if (delayMs > 0) await page.waitForTimeout(delayMs)
+  }
 }

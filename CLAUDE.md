@@ -7,20 +7,24 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 typ0 ist eine Web-App zum Erlernen des 10-Finger-Schreibens auf deutscher QWERTZ-Tastatur
 (Zielgruppe: absolute Anfänger). Stand: M1–M5 fertig (Tastatur mit Fingerzonen, Kreis-Animation, Lernpfad mit Trainer, README). Live unter
 https://typ0.codebaserehab.de (nginx auf `towelies-server`, Zertifikat per certbot, Aktualisierung mit
-`deploy/deploy.sh`). Offen: Konten/Backend (#7), Anmeldung und Rangliste (#9). Start, neue Lektionen und
-Deployment beschreibt `README.md`.
+`deploy/deploy.sh`). Konten, Server-Fortschritt und Rangliste (#7, #9) liefert die API unter `server/`
+(Container `typ0-api` auf dem Server). Start, neue Lektionen, Konten und Deployment beschreibt `README.md`.
 
 ## Befehle
 
 ```bash
-npm run dev                          # Dev-Server
+npm run dev                          # Dev-Server (reicht /api an :8090 weiter)
+npm run server                       # API bauen und auf :8090 starten (für Anmeldung/Rangliste im Dev-Server)
 npm run build                        # Typecheck (tsc) + Produktions-Build nach dist/
-npm test                             # Vitest (Unit-Tests unter src/**/*.test.ts)
+npm run build:server                 # API nach dist-server/server.js bündeln
+npm test                             # Vitest (src/**/*.test.ts und server/**/*.test.ts)
 npx vitest run src/data/layout.test.ts -t "Grundstellung"   # einzelner Test
-npm run test:e2e                     # Playwright; baut und startet selbst `vite preview` auf :4173
+npm run test:e2e                     # Playwright; baut und startet selbst die API (:8791) und `vite preview` (:4173)
 ```
 
-Playwright-Browser fehlen nach einem Update → `npx playwright install chromium`.
+Node.js 24 ist Pflicht (`.nvmrc`; `node:sqlite`, aktuelle Vite/Vitest). Playwright-Browser fehlen nach
+einem Update → `npx playwright install chromium`. Playwright verwendet laufende Server auf :4173/:8791
+wieder: Hängt dort noch ein alter Prozess, testet man gegen einen alten Build.
 
 ## Architektur
 
@@ -53,8 +57,24 @@ Playwright-Browser fehlen nach einem Update → `npx playwright install chromium
   verlässt die Lektion (Listener in `App.tsx`), im Ergebnis hat die naheliegende Aktion `autoFocus`.
   Leertaste bleibt Tipp-Taste und löst keine Buttons aus; Pfeiltasten/Esc sind keine Layout-Tasten.
 - Fortschritt nur über `ProgressStore` (`src/lib/progress/`), nie direkt `localStorage`; Schlüssel
-  `typ0.progress.v1`. Genauigkeit wird abgerundet (`stats.ts`).
-- E2E: `typeExercise`/`codeForChar` in `e2e/helpers.ts` tippen den Übungstext aus `data-text` ab.
+  `typ0.progress.v1` (ohne Konto) bzw. `typ0.progress.v1.user.<name>`. Mit Konto gleicht `SyncedStore`
+  die lokale Kopie über `PUT /api/progress` ab; der Server führt zusammen (`mergeProgress`, je Lektion
+  der bessere Wert). Genauigkeit wird abgerundet (`stats.ts`).
+- API (`server/`): `createApp` in `app.ts` ist eine reine Funktion `(Request, ip) → Response` und wird in
+  den Tests ohne Netzwerk aufgerufen; `main.ts` hängt sie an `node:http`. SQLite über `node:sqlite`
+  (`db.ts`), Passwörter mit scrypt, Sitzungs-Cookie `typ0_session`. Der Server importiert die Logik aus
+  `src/lib/` (Trainer, Statistik, Textregeln) und wird mit `vite build --ssr` zu einer Datei gebündelt.
+  Formate stehen in `src/lib/apiTypes.ts`, die Browser-Seite in `src/lib/api.ts`.
+- Rangliste: Der Browser meldet nur Anschläge mit Zeiten (`Session.keys` in `App.tsx`). Der Server meldet
+  jeden Durchlauf beim Start an (`POST /api/runs`), spielt die Anschläge mit `trainerReducer` nach
+  (`server/runs.ts`) und lehnt ab, was schneller ist als die auf dem Server vergangene Zeit oder als
+  `MAX_CPM`. Nur bestandene Durchläufe kommen in `records` (eine Bestleistung je Person und Lektion).
+- Ohne erreichbare API (`useAccount` → `unavailable`) blendet die App Navigation, Konto und Rangliste aus.
+  Ansichten wechselt `view` in `App.tsx` (`learn`/`ranking`/`account`), kein Router.
+- `useKeyState` fängt Tasten in Eingabefeldern (`input`, `select`, `textarea`) nicht ab.
+- E2E: `typeExercise`/`codeForChar` in `e2e/helpers.ts` tippen den Übungstext aus `data-text` ab. Ohne
+  Verzögerung ist das für die Rangliste zu schnell (wird abgelehnt); `typeExercise(page, 70)` tippt in
+  menschlichem Tempo. Die E2E-Tests teilen sich eine Datenbank im Speicher: je Test eigene Kontonamen.
 - Texte über Finger: `FINGERS[f].name` (Nominativ) bzw. `.dative` („mit dem rechten Zeigefinger“).
 - Stolperstein: `'ß'.toUpperCase()` ist „SS“. Buchstabentasten erkennt man daran, dass `shiftChar`
   der Großbuchstabe von `char` ist (`isLetterKey` in `src/lib/keyName.ts`).

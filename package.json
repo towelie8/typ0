@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit -p tsconfig.json && vite build",
+    "build:server": "vite build --config vite.server.config.ts",
+    "server": "npm run build:server && node --disable-warning=ExperimentalWarning dist-server/server.js",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
@@ -29,5 +31,8 @@
     "typescript": "^7.0.2",
     "vite": "^8.3.5",
     "vitest": "^5.0.5"
+  },
+  "engines": {
+    "node": ">=24"
   }
 }

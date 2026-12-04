@@ -1,16 +1,5 @@
-import type { LessonProgress, Progress } from './progress'
+import { isLessonProgress, type Progress } from './progress'
 import type { ProgressStore } from './ProgressStore'
-
-function isLessonProgress(value: unknown): value is LessonProgress {
-  if (typeof value !== 'object' || value === null) return false
-  const v = value as Record<string, unknown>
-  return (
-    typeof v.attempts === 'number' &&
-    typeof v.bestAccuracy === 'number' &&
-    typeof v.bestCpm === 'number' &&
-    typeof v.passed === 'boolean'
-  )
-}
 
 /** Fortschritt im Browser. Fehlender oder kaputter Inhalt ergibt leeren Fortschritt. */
 export class LocalStorageStore implements ProgressStore {
@@ -18,14 +7,17 @@ export class LocalStorageStore implements ProgressStore {
   static readonly KEY = 'typ0.progress.v1'
 
   private readonly storage: Storage
+  private readonly key: string
 
-  constructor(storage: Storage = window.localStorage) {
+  /** `key` trennt die Stände mehrerer Konten im selben Browser. */
+  constructor(storage: Storage = window.localStorage, key: string = LocalStorageStore.KEY) {
     this.storage = storage
+    this.key = key
   }
 
   async load(): Promise<Progress> {
     try {
-      const parsed: unknown = JSON.parse(this.storage.getItem(LocalStorageStore.KEY) ?? '{}')
+      const parsed: unknown = JSON.parse(this.storage.getItem(this.key) ?? '{}')
       if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return {}
       return Object.fromEntries(Object.entries(parsed).filter(([, v]) => isLessonProgress(v)))
     } catch {
@@ -35,7 +27,7 @@ export class LocalStorageStore implements ProgressStore {
 
   async save(progress: Progress): Promise<void> {
     try {
-      this.storage.setItem(LocalStorageStore.KEY, JSON.stringify(progress))
+      this.storage.setItem(this.key, JSON.stringify(progress))
     } catch {
       // Privater Modus oder voller Speicher: Üben geht weiter, nur ohne Speichern.
     }

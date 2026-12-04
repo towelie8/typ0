@@ -34,3 +34,31 @@ export function recordResult(
     },
   }
 }
+
+/** Führt zwei Stände zusammen (z. B. Browser und Konto): je Lektion gilt der bessere Wert. */
+export function mergeProgress(a: Progress, b: Progress): Progress {
+  const merged: Progress = { ...a }
+  for (const [id, other] of Object.entries(b)) {
+    const own = merged[id]
+    merged[id] = own
+      ? {
+          attempts: Math.max(own.attempts, other.attempts),
+          bestAccuracy: Math.max(own.bestAccuracy, other.bestAccuracy),
+          bestCpm: Math.max(own.bestCpm, other.bestCpm),
+          passed: own.passed || other.passed,
+        }
+      : other
+  }
+  return merged
+}
+
+export function isLessonProgress(value: unknown): value is LessonProgress {
+  if (typeof value !== 'object' || value === null) return false
+  const v = value as Record<string, unknown>
+  return (
+    typeof v.attempts === 'number' &&
+    typeof v.bestAccuracy === 'number' &&
+    typeof v.bestCpm === 'number' &&
+    typeof v.passed === 'boolean'
+  )
+}

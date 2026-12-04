@@ -2,6 +2,10 @@ import { useCallback, useEffect, useReducer, useRef } from 'react'
 import { keyByCode } from '../data/layout'
 import { INITIAL_KEY_STATE, keyStateReducer } from '../lib/keyState'
 
+function isTextEntry(target: EventTarget | null): boolean {
+  return target instanceof HTMLElement && (target.isContentEditable || target.closest('input, textarea, select') !== null)
+}
+
 /**
  * `onKey` erhält jeden neuen Anschlag mit Shift-Zustand (für den Trainer).
  *
@@ -24,9 +28,11 @@ export function useKeyState(onKey?: (code: string, shift: boolean) => void) {
       // Browser-Kürzel (Strg+R, Strg+L …) nicht abfangen.
       if (e.ctrlKey || e.metaKey) return
       if (!keyByCode(e.code)) return
+      // In Eingabefeldern (Anmeldung, Lektionsauswahl der Rangliste) wird normal getippt.
+      if (isTextEntry(e.target)) return
       // Leertaste würde scrollen, ' öffnet in Firefox die Schnellsuche. Tab bleibt für die Fokus-Navigation frei.
       // Enter auf einem Button soll ihn weiterhin auslösen (Tastaturbedienung).
-      const onButton = e.code === 'Enter' && e.target instanceof HTMLElement && e.target.closest('button, a') !== null
+      const onButton = e.code === 'Enter' && e.target instanceof HTMLElement && e.target.closest('button, a, summary') !== null
       if (e.code !== 'Tab' && !onButton) e.preventDefault()
       dispatch({ type: 'press', code: e.code })
       // Gedrückt gehaltene Tasten wiederholen sich; für die Übung zählt nur der erste Anschlag.

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { FINGERS } from '../data/fingers'
 import type { Lesson } from '../data/lessons'
 import { keyByCode } from '../data/layout'
@@ -13,6 +14,8 @@ interface TrainerProps {
   lesson: Lesson
   state: TrainerState
   hasNext: boolean
+  /** Hinweis zur Rangliste unter dem Ergebnis (nur mit Backend). */
+  rankNote?: ReactNode
   onRestart: () => void
   onNext: () => void
   onClose: () => void
@@ -78,7 +81,7 @@ function LessonIntro({ minAccuracy }: { minAccuracy: number }) {
 }
 
 /** Übungszeile mit Fehlermarkierung, Live-Statistik und Ergebnis am Ende. */
-export function Trainer({ lesson, state, hasNext, onRestart, onNext, onClose }: TrainerProps) {
+export function Trainer({ lesson, state, hasNext, rankNote, onRestart, onNext, onClose }: TrainerProps) {
   const done = state.finishedAt !== null
   const acc = accuracy(state.pos, state.errors)
   const cpm = done ? charsPerMinute(state.text.length, state.finishedAt! - state.startedAt!) : 0
@@ -151,6 +154,11 @@ export function Trainer({ lesson, state, hasNext, onRestart, onNext, onClose }: 
             Genauigkeit {acc.toLocaleString('de-DE')} % · {cpm} Anschläge pro Minute · {state.errors} Fehler
           </p>
           {passed && hasNext && <p className="mt-1">Die nächste Lektion ist freigeschaltet.</p>}
+          {rankNote && (
+            <p className="mt-1" data-testid="rank-note" aria-live="polite">
+              {rankNote}
+            </p>
+          )}
           <div className="mt-3 flex gap-2">
             {/* Fokus auf die naheliegende Aktion, damit Enter sie auslöst. */}
             <button
