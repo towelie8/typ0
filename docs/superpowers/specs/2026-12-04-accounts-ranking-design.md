@@ -35,8 +35,10 @@ erkannt wird ein Programm, das die Tasten in Echtzeit sendet; es kann Ergebnisse
 1200 Anschlägen pro Minute erzeugen. Das wäre nur mit Verhaltensanalyse einzudämmen und ist für eine
 Lern-App ohne Preise nicht angemessen.
 
-Anmeldeversuche sind je Absender und Name begrenzt (nicht je Name allein, sonst könnte jeder ein fremdes
-Konto aussperren). Bei unbekanntem Namen rechnet der Server trotzdem einen Passwort-Hash, damit die
+Anmeldeversuche sind je Absender und Name eng begrenzt (10 in 10 Minuten). Je Name allein gilt nur eine
+hohe Obergrenze (100 pro Stunde) gegen verteiltes Durchprobieren: Eine niedrige Grenze je Name wäre selbst
+ein Mittel, ein fremdes Konto auszusperren. Die Absender-Adresse stammt aus `X-Real-IP`; das ist nur
+verlässlich, weil die API ausschließlich lokal lauscht und nginx den Header setzt. Bei unbekanntem Namen rechnet der Server trotzdem einen Passwort-Hash, damit die
 Antwortzeit nichts verrät.
 
 ## Fortschritt (#7)

@@ -292,6 +292,9 @@ export function createApp({ db, lessons = DEFAULT_LESSONS, now = Date.now, rando
       limit(`login:${ip}`, 30, 10 * MINUTE)
       // Je Absender und Name, nicht je Name allein: Sonst könnte jeder ein fremdes Konto aussperren.
       limit(`login:${ip}:${nameKey(name)}`, 10, 10 * MINUTE)
+      // Obergrenze je Name über alle Absender hinweg, gegen verteiltes Durchprobieren. Bewusst hoch:
+      // Eine niedrige Grenze je Name wäre selbst ein Mittel, jemanden auszusperren.
+      limit(`login-name:${nameKey(name)}`, 100, 60 * MINUTE)
       const row = q.userByKey.get(nameKey(name))
       const hash = row ? String(row.password_hash) : await (dummyHash ??= hashPassword(newSessionToken()))
       const matches = await verifyPassword(password, hash)
