@@ -1,12 +1,12 @@
-# nginx-Konfiguration für typ0.dev auf towelies-server.
-# Ablage: /etc/nginx/sites-available/typ0.dev, Link nach sites-enabled.
+# nginx-Konfiguration für typ0.codebaserehab.de auf towelies-server.
+# Ablage: /etc/nginx/sites-available/typ0.codebaserehab.de, Link nach sites-enabled.
 # Den HTTPS-Teil (listen 443, Zertifikat, Umleitung von HTTP) ergänzt `certbot --nginx`.
 server {
     listen 80;
     listen [::]:80;
-    server_name typ0.dev www.typ0.dev;
+    server_name typ0.codebaserehab.de;
 
-    root /var/www/typ0.dev;
+    root /var/www/typ0;
     index index.html;
 
     gzip on;

@@ -46,6 +46,10 @@ Playwright-Browser fehlen nach einem Update → `npx playwright install chromium
 - Trainer: reiner Reducer `src/lib/trainer.ts`, prüft `code` + Shift statt `key` (OS-Layout egal). Eingaben
   kommen über den `onKey`-Callback von `useKeyState`. Ohne laufende Lektion ist die Seite die freie Tastatur
   (M2/M3-Tests verlassen sich darauf).
+- Tastaturbedienung (#8): Der Lernpfad fokussiert die vorgeschlagene bzw. zuletzt verlassene Lektion
+  (`suggestedLesson`, Pfeiltasten über `lessonFocusTarget` in `src/lib/lessonNav.ts`), Enter startet, Esc
+  verlässt die Lektion (Listener in `App.tsx`), im Ergebnis hat die naheliegende Aktion `autoFocus`.
+  Leertaste bleibt Tipp-Taste und löst keine Buttons aus; Pfeiltasten/Esc sind keine Layout-Tasten.
 - Fortschritt nur über `ProgressStore` (`src/lib/progress/`), nie direkt `localStorage`; Schlüssel
   `typ0.progress.v1`. Genauigkeit wird abgerundet (`stats.ts`).
 - E2E: `typeExercise`/`codeForChar` in `e2e/helpers.ts` tippen den Übungstext aus `data-text` ab.
@@ -87,4 +91,8 @@ Highlight und Kreis-Animation bei Tastendruck/Klick, Lektion 1 spielbar und scha
 ## Git
 
 Privates Repo: als `towelie8 <57617678+towelie8@users.noreply.github.com>` committen
-(repo-lokal gesetzt), keine KI-Attribution in Commits.
+(repo-lokal gesetzt), keine KI-Attribution in Commits, PR-Titeln und PR-Beschreibungen
+(kein `Co-Authored-By`, kein „Generated with …“).
+
+Nie direkt auf `main` arbeiten: Jede Änderung bekommt einen eigenen Branch `typ0-<thema>`
+(von aktuellem `origin/main`), wird dort committet, gepusht und per Pull Request nach `main` gebracht.

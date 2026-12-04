@@ -7,6 +7,8 @@ import { accuracy, charsPerMinute, isPassed } from '../lib/stats'
 import { strokesForChar } from '../lib/strokes'
 import type { TrainerState } from '../lib/trainer'
 
+const FOCUS = 'focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-sky-600'
+
 interface TrainerProps {
   lesson: Lesson
   state: TrainerState
@@ -89,8 +91,13 @@ export function Trainer({ lesson, state, hasNext, onRestart, onNext, onClose }: 
           <h2 className="text-xl font-semibold">{lesson.title}</h2>
           <p className="text-slate-600">{lesson.description}</p>
         </div>
-        <button type="button" onClick={onClose} className="shrink-0 rounded-md px-2 py-1 text-sm text-slate-600 hover:bg-slate-100">
-          Lektion verlassen
+        <button
+          type="button"
+          onClick={onClose}
+          aria-keyshortcuts="Escape"
+          className={`shrink-0 rounded-md px-2 py-1 text-sm text-slate-600 hover:bg-slate-100 ${FOCUS}`}
+        >
+          Lektion verlassen <kbd className="ml-1 text-xs text-slate-400">Esc</kbd>
         </button>
       </div>
 
@@ -145,11 +152,22 @@ export function Trainer({ lesson, state, hasNext, onRestart, onNext, onClose }: 
           </p>
           {passed && hasNext && <p className="mt-1">Die nächste Lektion ist freigeschaltet.</p>}
           <div className="mt-3 flex gap-2">
-            <button type="button" onClick={onRestart} className="rounded-md border border-slate-400 bg-white px-3 py-1.5 hover:bg-slate-50">
+            {/* Fokus auf die naheliegende Aktion, damit Enter sie auslöst. */}
+            <button
+              type="button"
+              onClick={onRestart}
+              autoFocus={!(passed && hasNext)}
+              className={`rounded-md border border-slate-400 bg-white px-3 py-1.5 hover:bg-slate-50 ${FOCUS}`}
+            >
               Nochmal
             </button>
             {passed && hasNext && (
-              <button type="button" onClick={onNext} className="rounded-md bg-slate-900 px-3 py-1.5 text-white hover:bg-slate-700">
+              <button
+                type="button"
+                onClick={onNext}
+                autoFocus
+                className={`rounded-md bg-slate-900 px-3 py-1.5 text-white hover:bg-slate-700 ${FOCUS}`}
+              >
                 Nächste Lektion
               </button>
             )}

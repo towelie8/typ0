@@ -1,7 +1,7 @@
 # typ0
 
 Web-App zum Erlernen des 10-Finger-Schreibens auf der deutschen QWERTZ-Tastatur, gedacht für
-absolute Anfänger.
+absolute Anfänger. Online unter https://typ0.codebaserehab.de.
 
 - Tastatur mit Fingerzonen: Jede Taste ist in der Farbe des Fingers eingefärbt, der sie drückt.
   Die Legende unter der Tastatur ordnet die Farben den Fingern zu.
@@ -84,11 +84,11 @@ npm run build
 rsync -av --delete dist/ user@server:/var/www/typ0/
 ```
 
-Für den eigenen Server liegen eine fertige nginx-Konfiguration ([`deploy/typ0.dev.nginx`](deploy/typ0.dev.nginx))
+Für den eigenen Server liegen eine fertige nginx-Konfiguration ([`deploy/typ0.codebaserehab.de.nginx`](deploy/typ0.codebaserehab.de.nginx))
 und ein Skript bereit, das testet, baut und `dist/` per rsync hochlädt:
 
 ```bash
-deploy/deploy.sh                                  # Standard: towelies-server:/var/www/typ0.dev
+deploy/deploy.sh                                  # Standard: towelies-server:/var/www/typ0
 DEPLOY_HOST=anderer-server deploy/deploy.sh       # anderer SSH-Host
 ```
 
