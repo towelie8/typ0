@@ -135,9 +135,25 @@ nginx-Konfiguration). `deploy/deploy.sh` legt alles unter `/home/admin/projects/
 
 ```
 app/server.js         die gebündelte API (bei jedem Deployment ersetzt)
-data/typ0.sqlite      die Datenbank (bleibt beim Deployment unberührt, gehört in die Datensicherung)
+data/typ0.sqlite      die Datenbank (bleibt beim Deployment unberührt)
 docker-compose.yml
+backup.sh             Datensicherung (siehe unten)
+backups/              die Sicherungen
 ```
+
+**Datensicherung.** [`deploy/backup.sh`](deploy/backup.sh) zieht über die Backup-Schnittstelle von
+SQLite eine in sich stimmige Kopie der Datenbank, prüft sie und legt sie als
+`backups/typ0-JJJJ-MM-TT.sqlite.gz` ab; die letzten 30 Tage bleiben liegen. Auf dem Server läuft das
+Skript täglich um 3:15 Uhr über die crontab von `admin`:
+
+```
+15 3 * * * /home/admin/projects/typ0-api/backup.sh >> /home/admin/projects/typ0-api/backups/backup.log 2>&1
+```
+
+Die Sicherungen liegen auf demselben Server wie die Datenbank: Sie helfen bei einer beschädigten
+Datei oder einem Bedienfehler, nicht beim Verlust des Servers. Zurückspielen: Container stoppen
+(`docker compose stop`), Sicherung nach `data/typ0.sqlite` entpacken, `data/typ0.sqlite-wal` und
+`-shm` löschen, Container starten.
 
 Umgebungsvariablen der API: `PORT` (8090), `HOST` (127.0.0.1), `TYP0_DB` (Pfad der SQLite-Datei).
 Hinter einem Proxy müssen `X-Forwarded-Host`, `X-Forwarded-Proto` und `X-Real-IP` gesetzt sein:

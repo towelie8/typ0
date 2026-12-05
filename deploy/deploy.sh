@@ -27,6 +27,7 @@ npm run build:server
 "${SSH[@]}" "$HOST" "mkdir -p '$API_TARGET/app' '$API_TARGET/data'"
 rsync -az dist-server/server.js "$HOST:$API_TARGET/app/server.js"
 rsync -az deploy/docker-compose.yml "$HOST:$API_TARGET/docker-compose.yml"
+rsync -az deploy/backup.sh "$HOST:$API_TARGET/backup.sh"
 "${SSH[@]}" "$HOST" "cd '$API_TARGET' && docker compose up -d --force-recreate \
   && for i in 1 2 3 4 5 6 7 8 9 10; do curl -fsS http://127.0.0.1:8090/api/health >/dev/null 2>&1 && exit 0; sleep 1; done; \
   echo 'typ0-api antwortet nicht:' >&2; docker compose logs --tail 20 api >&2; exit 1"
